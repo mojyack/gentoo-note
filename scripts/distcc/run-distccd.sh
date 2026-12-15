@@ -1,9 +1,19 @@
 #!/bin/zsh
 
-# setup compiler symlinks and run distccd
-# $1 target architecture(arm,arm64|aarch64)
+# setup compiler symlinks and run distccd in ./distccd-<arch>-<llvm_slot>
+# usage: run-distccd.sh [-d|-k] <arch>
+#   (none) run, wait for enter, then stop
+#   -d     start as a daemon and exit
+#   -k     stop the daemon started with -d
+# arch: arm, arm64|aarch64, amd64, ppc64|powerpc64
 
 set -e
+
+mode=interactive
+case $1 {
+    -d) mode=start; shift ;;
+    -k) mode=stop;  shift ;;
+}
 
 if [[ $1 == arm ]]; then
     tuple="armv6j-unknown-linux-musleabihf"
@@ -22,7 +32,21 @@ clang_base="$(realpath $(clang -print-resource-dir))"
 llvm_slot=${llvm_slot:-$(llvm-config --version | cut -d . -f 1)}
 workdir=$(realpath "distccd-$1-$llvm_slot")
 
+stop() {
+    pkill -f "$workdir" || true
+    rm -rf "$workdir"
+}
+
+if [[ $mode == stop ]]; then
+    stop
+    exit 0
+fi
+
 # setup cross tools
+if [[ -e $workdir ]]; then
+    echo "removing stale $workdir"
+    stop
+fi
 mkdir "$workdir"
 
 # $1 clang/clang++
@@ -48,12 +72,17 @@ args=(
     --allow 192.168.1.0/24
     --allow 192.168.128.0/22
 )
-PATH=$workdir:$PATH exec distccd $args &
+PATH=$workdir:$PATH distccd $args
 touch "$workdir/log"
+
+if [[ $mode == start ]]; then
+    echo "ready $workdir"
+    exit 0
+fi
+
 tail -f "$workdir/log" &
 
 echo ready
 read
 
-pkill -f "$workdir"
-rm -r "$workdir"
+stop

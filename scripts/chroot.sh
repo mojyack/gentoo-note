@@ -1,4 +1,7 @@
 #!/bin/zsh
+# usage: chroot.sh <root> <user> [command]
+#   without command, start an interactive login shell.
+#   with command, run it in a login shell non-interactively and exit with its status.
 
 if (( $# < 2 )) {
     echo "too few arguments"
@@ -16,6 +19,7 @@ try() {
 
 root="$1"
 user="$2"
+command="$3"
 
 try mount --types proc /proc "$root/proc"
 try mount --rbind /sys "$root/sys"
@@ -42,9 +46,24 @@ if [[ -e "$root/usr/src" && -e /usr/src ]]; then
 fi
 
 shell=$(awk -F: -v user="$user" '$1 == user {print $NF}' "$root/etc/passwd")
-chroot "$root" /usr/bin/env -i TERM=$TERM $shell --login
+if [[ -n $command ]]; then
+    chroot "$root" /usr/bin/env -i TERM=$TERM $shell --login -c "$command" < /dev/null
+else
+    chroot "$root" /usr/bin/env -i TERM=$TERM $shell --login
+fi
+result=$?
 
 retry_command() {
+    if [[ -n $command ]]; then
+        # non-interactive: retry a few times, then give up
+        for i in {1..5}; do
+            $@ && return 0
+            sleep 3
+        done
+        echo "$@ failed"
+        result=1
+        return 1
+    fi
     while true; do
         if $@; then
             return 0
@@ -68,3 +87,5 @@ retry_command umount -l "$root/run"
 retry_command umount -l "$root/dev"
 retry_command umount -l "$root/sys"
 retry_command umount "$root/proc"
+
+exit $result
