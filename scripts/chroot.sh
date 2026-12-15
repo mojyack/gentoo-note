@@ -13,35 +13,48 @@ if (( $UID != 0 )) {
     exit 1
 }
 
-try() {
-    $@ || { echo "panic at command \"$@\""; exit 1; }
-}
-
 root="$1"
 user="$2"
 command="$3"
 
-try mount --types proc /proc "$root/proc"
-try mount --rbind /sys "$root/sys"
+# mount points mounted so far, unmounted in reverse order on panic
+mounted=()
+
+try() {
+    $@ && return 0
+    echo "panic at command \"$@\""
+    for (( i = ${#mounted}; i > 0; i-- )); do
+        umount -l "${mounted[i]}" || echo "failed to unmount ${mounted[i]}"
+    done
+    exit 1
+}
+
+if mountpoint -q "$root/proc"; then
+    echo "$root/proc is already mounted. another chroot session is running, or a previous one was not cleaned up"
+    exit 1
+fi
+
+try mount --types proc /proc "$root/proc" && mounted+=("$root/proc")
+try mount --rbind /sys "$root/sys" && mounted+=("$root/sys")
 try mount --make-rslave "$root/sys"
-try mount --rbind /dev "$root/dev"
+try mount --rbind /dev "$root/dev" && mounted+=("$root/dev")
 try mount --make-rslave "$root/dev"
-try mount --rbind /run "$root/run"
+try mount --rbind /run "$root/run" && mounted+=("$root/run")
 try mount --make-rslave "$root/run"
-try mount -t tmpfs tmpfs "$root/tmp"
+try mount -t tmpfs tmpfs "$root/tmp" && mounted+=("$root/tmp")
 
 # optional
 if [[ -e "$root/var/cache/distfiles" && -e /var/cache/distfiles ]]; then
     try rsync -a -P --remove-source-files "$root/var/cache/distfiles/" /var/cache/distfiles/
-    try mount -o bind /var/cache/distfiles "$root/var/cache/distfiles"
+    try mount -o bind /var/cache/distfiles "$root/var/cache/distfiles" && mounted+=("$root/var/cache/distfiles")
     distfiles_mounted=1
 fi
 if [[ -e "$root/var/cache/binpkgs" && -e /var/cache/binpkgs ]]; then
-    try mount -o bind /var/cache/binpkgs "$root/var/cache/binpkgs"
+    try mount -o bind /var/cache/binpkgs "$root/var/cache/binpkgs" && mounted+=("$root/var/cache/binpkgs")
     binpkgs_mounted=1
 fi
 if [[ -e "$root/usr/src" && -e /usr/src ]]; then
-    try mount -o bind /usr/src "$root/usr/src"
+    try mount -o bind /usr/src "$root/usr/src" && mounted+=("$root/usr/src")
     src_mounted=1
 fi
 

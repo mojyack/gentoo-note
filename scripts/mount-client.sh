@@ -29,6 +29,10 @@ mount_root="/tmp/mnt"
 mount="$mount_root/$client"
 
 do_mount() {
+    if mountpoint -q "$mount"; then
+        echo "$mount is already mounted"
+        exit 1
+    fi
     try mkdir -p "$mount"
     try mount -t nfs4 "$client":/ "$mount"
     # also try to mount /boot partition
