@@ -23,3 +23,25 @@ doas unzip rockbox.zip -d /mnt  # not confirmed
 
 # install theme
 # download from https://github.com/hg8/iPod-reFresh-rockbox-theme
+
+# regenerate theme fonts (iPod-reFresh: Cantarell -> Inter + Noto Sans CJK JP)
+# the theme's prebuilt .fnt are unevenly spaced (made by the old convttf).
+# needs convttf with "convttf: space glyphs by their advance" and
+# "convttf: take missing glyphs from a fallback font" (-F/-f)
+# fallback: media-fonts/noto-cjk (/usr/share/fonts/noto-cjk, index 0 = JP)
+cd rockbox
+clang -O2 -o /tmp/convttf tools/convttf.c $(pkg-config --cflags --libs freetype2)
+curl -LO https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip
+unzip -j Inter-4.1.zip extras/ttf/Inter-Regular.ttf extras/ttf/Inter-Bold.ttf
+N=/usr/share/fonts/noto-cjk
+# -Ta/-Td/-r trim/pad rows so height, baseline and cap height match the theme's fonts
+/tmp/convttf -p 17 -r 1       -l 65535 -F $N/NotoSansCJK-Regular.ttc -o 18-Inter-Regular.fnt Inter-Regular.ttf
+/tmp/convttf -p 17 -Ta 2 -Td 1 -l 65535 -F $N/NotoSansCJK-Bold.ttc    -o 18-Inter-Bold.fnt    Inter-Bold.ttf
+/tmp/convttf -p 19 -Ta 2 -Td 1 -l 65535 -F $N/NotoSansCJK-Regular.ttc -o 20-Inter-Regular.fnt Inter-Regular.ttf
+/tmp/convttf -p 19 -Ta 2 -Td 1 -l 65535 -F $N/NotoSansCJK-Bold.ttc    -o 20-Inter-Bold.fnt    Inter-Bold.ttf
+/tmp/convttf -p 16 -Ta -1 -Td 1 -s 48 -l 58 -o 16-Inter-Regular.fnt Inter-Regular.ttf  # digits only
+doas mount ${ipod}2 /mnt
+doas cp *-Inter-*.fnt /mnt/.rockbox/fonts/
+# the theme loads 18-Cantarell-Regular (sbs, wps) and 20-Cantarell-Bold (wps)
+doas sed -i 's/Cantarell/Inter/g' /mnt/.rockbox/wps/iPod-reFresh-three.{sbs,wps}
+sync && doas umount /mnt
