@@ -1,7 +1,8 @@
 #!/bin/zsh
-# usage: chroot.sh <root> <user> [command]
+# usage: [tmp_size=<size>] chroot.sh <root> <user> [command]
 #   without command, start an interactive login shell.
 #   with command, run it in a login shell non-interactively and exit with its status.
+#   tmp_size: size of the tmpfs mounted on <root>/tmp (default: the tmpfs default, half of the RAM)
 
 if (( $# < 2 )) {
     echo "too few arguments"
@@ -41,7 +42,7 @@ try mount --rbind /dev "$root/dev" && mounted+=("$root/dev")
 try mount --make-rslave "$root/dev"
 try mount --rbind /run "$root/run" && mounted+=("$root/run")
 try mount --make-rslave "$root/run"
-try mount -t tmpfs tmpfs "$root/tmp" && mounted+=("$root/tmp")
+try mount -t tmpfs ${tmp_size:+-osize=$tmp_size} tmpfs "$root/tmp" && mounted+=("$root/tmp")
 
 # optional
 if [[ -e "$root/var/cache/distfiles" && -e /var/cache/distfiles ]]; then
