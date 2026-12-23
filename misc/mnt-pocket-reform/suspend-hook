@@ -2,8 +2,8 @@
 
 scripts=/home/mojyack/build/gentoo-note/scripts
 
-kbd="/dev/input/by-id/usb-MNT_Pocket_Reform_Input_1.0_DE625492038B742D-event-kbd"
-brightness="/sys/class/backlight/mnt_pocket_reform_backlight/brightness"
+kbd="/dev/input/by-id/usb-MNT_Pocket_Reform_Input_2.0_DE625492038B742D-hidraw"
+brightness="/sys/class/backlight/mntsc_backlight/brightness"
 
 if [[ -n $SWAYSOCK ]]; then
     dpms_on() {
